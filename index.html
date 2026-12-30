@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="わたしの本棚" />
+  <title>わたしの本棚 - 読書記録アプリ</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Sans JP & Noto Serif JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- html5-qrcode for ISBN barcode scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            serif: ['"Noto Serif JP"', 'serif'],
+          },
+          colors: {
+            cream: '#FAF6F0',
+            ivory: '#F2EAE0',
+            oakLight: '#E8DCC8',
+            oakMid: '#D4C0A3',
+            oakDark: '#B39977',
+            oakDeep: '#8E7354',
+            leafDark: '#4C7352',
+            leafMid: '#68936C',
+            leafLight: '#8CB28E',
+            ink: '#3A3128',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #EFE8DC;
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.72), transparent 48%),
+        radial-gradient(circle at 88% 12%, rgba(140, 178, 142, 0.14), transparent 42%);
+      color: #3A3128;
+      min-height: 100vh;
+      margin: 0;
+      padding-bottom: calc(92px + var(--safe-bottom));
+      overscroll-behavior-y: none;
+    }
+
+    .safe-header {
+      padding-top: calc(10px + var(--safe-top));
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* アイボリー寄り木目調の本棚フレーム */
+    .bookcase-frame {
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(165, 140, 108, 0.08) 0px,
+          rgba(165, 140, 108, 0.08) 2px,
+          transparent 2px,
+          transparent 20px
+        ),
+        linear-gradient(180deg, #EFE5D5 0%, #E5D7C2 100%);
+      border: 8px solid #D3BF9F;
+      box-shadow:
+        inset 0 0 22px rgba(125, 100, 72, 0.14),
+        0 12px 28px rgba(82, 66, 48, 0.16);
+    }
+
+    /* 本棚の各段（白すぎないクリームベージュ木目） */
+    .shelf-row {
+      position: relative;
+      padding: 26px 14px 0 14px;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(155, 130, 98, 0.05) 0px,
+          rgba(155, 130, 98, 0.05) 1px,
+          transparent 1px,
+          transparent 16px
+        ),
+        linear-gradient(180deg, rgba(145, 120, 90, 0.16) 0%, rgba(235, 224, 206, 0.25) 38%, rgba(165, 138, 106, 0.12) 100%);
+      min-height: 222px;
+      display: flex;
+      align-items: flex-end;
+      gap: 5px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    /* ホワイトオーク風の棚板 */
+    .shelf-plank {
+      height: 18px;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(148, 120, 86, 0.14) 0px,
+          rgba(148, 120, 86, 0.14) 1px,
+          transparent 1px,
+          transparent 5px
+        ),
+        linear-gradient(180deg, #F3E9D8 0%, #DECDB2 55%, #C4AE8D 100%);
+      border-top: 1px solid rgba(255, 252, 244, 0.9);
+      border-bottom: 1px solid #AE9676;
+      box-shadow:
+        0 6px 12px rgba(85, 68, 48, 0.18),
+        inset 0 2px 3px rgba(255, 250, 240, 0.45);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* 背表紙のスタイル */
+    .book-spine {
+      position: relative;
+      flex-shrink: 0;
+      border-radius: 3px 3px 1px 1px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 3px 9px 3px;
+      color: #FFFDF8;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
+      box-shadow:
+        inset 3px 0 6px rgba(255, 255, 255, 0.22),
+        inset -3px 0 6px rgba(0, 0, 0, 0.22),
+        2px 0 6px rgba(55, 42, 28, 0.24);
+      transform-origin: bottom center;
+      user-select: none;
+    }
+
+    .book-spine::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 3px 3px 1px 1px;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(0, 0, 0, 0.12) 9%,
+        transparent 16%,
+        transparent 84%,
+        rgba(0, 0, 0, 0.16) 93%,
+        rgba(0, 0, 0, 0.26) 100%
+      );
+      pointer-events: none;
+    }
+
+    .book-spine::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      top: 18px;
+      bottom: 18px;
+      border-top: 1px solid rgba(255, 248, 232, 0.3);
+      border-bottom: 1px solid rgba(255, 248, 232, 0.3);
+      pointer-events: none;
+    }
+
+    .book-spine:active,
+    .book-spine:hover {
+      transform: translateY(-9px) scale(1.02);
+      filter: brightness(1.06);
+      z-index: 10;
+      box-shadow:
+        inset 3px 0 6px rgba(255, 255, 255, 0.25),
+        inset -3px 0 6px rgba(0, 0, 0, 0.22),
+        4px 8px 14px rgba(55, 42, 28, 0.32);
+    }
+
+    /* 縦書きテキスト */
+    .spine-vertical-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-family: 'Noto Serif JP', serif;
+      line-height: 1.15;
+      letter-spacing: 0.04em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+
+    .spine-title {
+      font-weight: 700;
+      font-size: 12px;
+      max-height: 116px;
+      margin-top: 12px;
+    }
+
+    .spine-author {
+      font-weight: 500;
+      font-size: 9.5px;
+      opacity: 0.9;
+      max-height: 50px;
+      margin-bottom: 10px;
+    }
+
+    /* しおり風ステータスマーカー */
+    .status-ribbon {
+      position: absolute;
+      top: 0;
+      right: 5px;
+      width: 8px;
+      height: 13px;
+      border-radius: 0 0 2px 2px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+      z-index: 3;
+    }
+
+    /* 葉っぱ装飾 */
+    .vine-decor {
+      position: absolute;
+      pointer-events: none;
+      z-index: 8;
+      filter: drop-shadow(0 2px 3px rgba(60, 52, 38, 0.16));
+    }
+
+    .mini-pot {
+      flex-shrink: 0;
+      width: 44px;
+      height: 64px;
+      margin: 0 6px -1px 6px;
+      pointer-events: none;
+      filter: drop-shadow(1px 2px 3px rgba(60, 50, 36, 0.18));
+    }
+
+    /* モーダルアニメーション */
+    .modal-backdrop {
+      animation: fadeIn 0.2s ease-out;
+    }
+    .modal-sheet {
+      animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.85; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    #barcode-reader video {
+      border-radius: 12px;
+      object-fit: cover;
+    }
+
+    .fab-shadow {
+      box-shadow: 0 8px 22px rgba(76, 115, 82, 0.28), 0 2px 6px rgba(58, 49, 40, 0.16);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-100 selection:text-ink">
+
+  <!-- アプリヘッダー -->
+  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-md border-b border-oakMid/60 shadow-sm safe-header">
+    <div class="max-w-3xl mx-auto px-4 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-leafDark text-cream flex items-center justify-center shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-serif font-bold text-lg leading-tight text-ink">わたしの本棚</h1>
+            <p id="stats-summary" class="text-[11px] text-stone-600 font-medium">読了 0冊・読書中 0冊・積読 0冊</p>
+          </div>
+        </div>
+
+        <button id="btn-help" type="button" aria-label="iPhoneでの使い方" class="w-9 h-9 rounded-full bg-ivory hover:bg-oakLight border border-oakMid flex items-center justify-center text-ink transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+            <path d="M12 17h.01"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- ジャンルフィルター（横スクロール） -->
+      <div id="genre-tabs" class="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+      <!-- ステータスフィルター -->
+      <div class="mt-2 flex items-center justify-between gap-2">
+        <div id="status-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+        <span id="filtered-count" class="text-[11px] text-stone-500 shrink-0 font-medium">0冊</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- メイン本棚エリア -->
+  <main class="max-w-3xl mx-auto px-2 sm:px-4 pt-3 pb-10">
+    <!-- 凡例 -->
+    <div class="px-2 mb-2 flex items-center justify-between text-[11px] text-stone-600">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-3 rounded-b-sm bg-emerald-600 inline-block"></span>読了</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-3 rounded-b-sm bg-amber-500 inline-block"></span>読書中</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-3 rounded-b-sm bg-stone-400 inline-block"></span>積読</span>
+      </div>
+      <span class="text-stone-500">背表紙をタップして詳細</span>
+    </div>
+
+    <!-- 本棚ページ送りナビゲーション（本棚が2つ以上あるとき、または現在位置表示） -->
+    <div id="shelf-pager" class="hidden px-2 mb-2.5 flex items-center justify-between">
+      <button id="btn-prev-shelf" type="button" aria-label="前の本棚へ" class="w-9 h-9 rounded-full bg-cream border border-oakMid shadow-sm flex items-center justify-center text-ink text-xl font-bold active:scale-95 transition disabled:opacity-35 disabled:pointer-events-none">
+        ‹
+      </button>
+      <div class="flex items-center gap-2">
+        <span id="shelf-page-label" class="font-serif font-bold text-sm text-ink bg-cream/90 px-4 py-1 rounded-full border border-oakMid/70 shadow-sm">本棚 1 / 1</span>
+      </div>
+      <button id="btn-next-shelf" type="button" aria-label="次の本棚へ" class="w-9 h-9 rounded-full bg-cream border border-oakMid shadow-sm flex items-center justify-center text-ink text-xl font-bold active:scale-95 transition disabled:opacity-35 disabled:pointer-events-none">
+        ›
+      </button>
+    </div>
+
+    <!-- アイボリー木目の本棚コンテナ -->
+    <div class="bookcase-frame rounded-2xl overflow-hidden">
+      <!-- 左上のつる植物（葉っぱ）装飾 -->
+      <svg class="vine-decor top-0 left-0 w-32 h-20" viewBox="0 0 130 82" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M-2 6 C26 18, 52 12, 84 32 C98 41, 108 54, 118 70" stroke="#587D5B" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M16 14 C10 2, 24 -2, 28 10 C25 14, 20 16, 16 14Z" fill="#68936C"/>
+        <path d="M36 16 C35 28, 21 34, 18 22 C22 16, 30 14, 36 16Z" fill="#4C7352"/>
+        <path d="M56 18 C54 4, 70 2, 71 15 C68 19, 60 20, 56 18Z" fill="#8CB28E"/>
+        <path d="M72 26 C66 38, 50 40, 53 27 C58 22, 66 22, 72 26Z" fill="#5E8562"/>
+        <path d="M92 40 C101 29, 114 34, 104 45 C99 47, 94 45, 92 40Z" fill="#68936C"/>
+        <path d="M100 53 C94 65, 80 64, 85 52 C90 48, 96 49, 100 53Z" fill="#4C7352"/>
+        <path d="M112 62 C121 57, 127 65, 118 72 C113 71, 111 66, 112 62Z" fill="#8CB28E"/>
+      </svg>
+
+      <!-- 右上のつる植物（葉っぱ）装飾 -->
+      <svg class="vine-decor top-0 right-0 w-28 h-20 -scale-x-100" viewBox="0 0 130 82" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M-2 6 C26 18, 52 12, 84 32 C98 41, 108 54, 118 70" stroke="#587D5B" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M16 14 C10 2, 24 -2, 28 10 C25 14, 20 16, 16 14Z" fill="#68936C"/>
+        <path d="M36 16 C35 28, 21 34, 18 22 C22 16, 30 14, 36 16Z" fill="#4C7352"/>
+        <path d="M56 18 C54 4, 70 2, 71 15 C68 19, 60 20, 56 18Z" fill="#8CB28E"/>
+        <path d="M72 26 C66 38, 50 40, 53 27 C58 22, 66 22, 72 26Z" fill="#5E8562"/>
+        <path d="M92 40 C101 29, 114 34, 104 45 C99 47, 94 45, 92 40Z" fill="#68936C"/>
+      </svg>
+
+      <div id="bookshelf-container">
+        <!-- JSで段ごとの本棚と背表紙・小さな観葉植物を生成 -->
+      </div>
+    </div>
+
+    <!-- 空状態メッセージ -->
+    <div id="empty-state" class="hidden mx-2 mt-6 bg-cream rounded-2xl p-8 text-center shadow-md border border-oakMid/60">
+      <div class="w-14 h-14 mx-auto rounded-full bg-ivory flex items-center justify-center text-leafDark mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+      </div>
+      <p class="font-serif font-bold text-base text-ink mb-1">該当する本がありません</p>
+      <p class="text-xs text-stone-600 mb-4">下の「バーコード読取」ボタンから本を登録してみましょう。</p>
+      <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-ivory border border-oakMid text-xs font-medium text-ink hover:bg-oakLight">
+        すべての本を表示
+      </button>
+    </div>
+  </main>
+
+  <!-- 下部フローティングアクションバー -->
+  <div class="fixed bottom-0 inset-x-0 z-30 pointer-events-none" style="padding-bottom: calc(14px + var(--safe-bottom));">
+    <div class="max-w-md mx-auto px-4 flex items-center justify-center gap-3 pointer-events-auto">
+      <button id="btn-open-scanner" type="button" class="flex-1 flex items-center justify-center gap-2 py-3.5 px-5 rounded-full bg-gradient-to-b from-leafMid to-leafDark text-cream font-bold text-sm fab-shadow active:scale-95 transition border border-white/25">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+          <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+          <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+          <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <line x1="7" y1="12" x2="17" y2="12"/>
+        </svg>
+        バーコード読取
+      </button>
+      <button id="btn-open-manual" type="button" aria-label="手動で登録" class="flex items-center justify-center gap-1.5 py-3.5 px-4 rounded-full bg-cream text-ink font-semibold text-sm shadow-lg active:scale-95 transition border border-oakMid">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-leafDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"/>
+          <path d="M5 12h14"/>
+        </svg>
+        <span class="hidden sm:inline">手入力</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-full bg-ink/95 text-cream text-xs font-medium shadow-xl whitespace-nowrap"></div>
+
+  <!-- =========================================================
+       モーダル 1: 本の詳細（背表紙タップ時）
+  ========================================================== -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop bg-ink/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
+    <div class="modal-sheet bg-cream w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-oakMid/60" style="padding-bottom: var(--safe-bottom);">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-oakLight bg-ivory/80 shrink-0">
+        <div class="flex items-center gap-2">
+          <span id="detail-genre-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white bg-leafDark">小説</span>
+          <span id="detail-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-700">積読</span>
+        </div>
+        <button id="btn-close-detail" type="button" class="w-8 h-8 rounded-full bg-oakLight/80 hover:bg-oakMid flex items-center justify-center text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5">
+        <div class="flex gap-4">
+          <div class="shrink-0 flex flex-col items-center gap-1.5">
+            <div id="detail-cover-wrap" class="w-28 h-40 rounded-lg overflow-hidden shadow-md bg-ivory border border-oakMid/60 flex items-center justify-center"></div>
+            <label class="w-28 py-1.5 px-2 rounded-lg bg-ivory hover:bg-oakLight border border-oakMid text-[10px] font-bold text-ink text-center cursor-pointer active:scale-95 transition">
+              📷 表紙を撮影・変更
+              <input id="detail-cover-file" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+          </div>
+          <div class="min-w-0 flex-1 flex flex-col justify-between">
+            <div>
+              <h2 id="detail-title" class="font-serif font-bold text-lg text-ink leading-snug break-words"></h2>
+              <p id="detail-author" class="text-sm text-stone-700 mt-1 font-medium"></p>
+            </div>
+            <div class="mt-3 space-y-0.5 text-[11px] text-stone-600 bg-ivory p-2.5 rounded-xl border border-oakLight">
+              <p><span class="text-stone-400">出版社：</span><span id="detail-publisher">-</span></p>
+              <p><span class="text-stone-400">発行年：</span><span id="detail-year">-</span></p>
+              <p><span class="text-stone-400">ページ：</span><span id="detail-pages">-</span></p>
+              <p><span class="text-stone-400">ISBN：</span><span id="detail-isbn" class="font-mono">-</span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ワンタップ読書記録ボタン -->
+        <div class="bg-ivory rounded-2xl p-3.5 border border-oakLight">
+          <p class="text-[11px] font-bold text-stone-500 mb-2.5">ワンタップで日付を記録</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-tap-start" type="button" class="py-3 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-bold text-xs shadow-sm transition flex flex-col items-center gap-0.5">
+              <span>今日から読み始める</span>
+              <span class="text-[10px] font-normal opacity-90">読書中にする</span>
+            </button>
+            <button id="btn-tap-finish" type="button" class="py-3 px-3 rounded-xl bg-leafDark hover:bg-[#3f6144] active:scale-[0.98] text-white font-bold text-xs shadow-sm transition flex flex-col items-center gap-0.5">
+              <span>今日読み終えた！</span>
+              <span class="text-[10px] font-normal opacity-90">読了にする</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 mt-3">
+            <label class="block">
+              <span class="text-[11px] text-stone-600 font-medium">読み始めた日</span>
+              <input id="detail-start-date" type="date" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-600 font-medium">読み終えた日</span>
+              <input id="detail-end-date" type="date" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            </label>
+          </div>
+        </div>
+
+        <!-- ジャンル（自動色分け）・ステータス変更 -->
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block">
+            <span class="text-[11px] font-bold text-stone-600">ジャンル（自動で色分け）</span>
+            <select id="detail-genre-select" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink"></select>
+          </label>
+          <label class="block">
+            <span class="text-[11px] font-bold text-stone-600">ステータス</span>
+            <select id="detail-status-select" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink">
+              <option value="積読">積読</option>
+              <option value="読書中">読書中</option>
+              <option value="読了">読了</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 感想・メモ -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="detail-memo" class="text-[11px] font-bold text-stone-600">感想・メモ</label>
+            <span id="memo-saved-indicator" class="text-[10px] text-leafDark font-medium opacity-0 transition">保存しました</span>
+          </div>
+          <textarea id="detail-memo" rows="4" placeholder="心に残った一節や、読み終えての感想などを自由に記録できます..." class="w-full rounded-2xl border border-oakMid bg-white p-3 text-sm text-ink leading-relaxed focus:outline-none focus:ring-2 focus:ring-leafMid"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-oakLight">
+          <button id="btn-delete-book" type="button" class="text-xs text-rose-700 hover:text-rose-900 font-medium px-3 py-2 rounded-xl hover:bg-rose-50 transition">
+            この本を削除
+          </button>
+          <button id="btn-save-detail" type="button" class="px-6 py-2.5 rounded-xl bg-leafDark hover:bg-[#3f6144] text-cream text-xs font-bold shadow-sm transition">
+            変更を保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル 2: 本を登録（バーコード読取 / 手入力）
+  ========================================================== -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden modal-backdrop bg-ink/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
+    <div class="modal-sheet bg-cream w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-oakMid/60" style="padding-bottom: var(--safe-bottom);">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-oakLight bg-ivory/80 shrink-0">
+        <h2 class="font-serif font-bold text-base text-ink">本を登録する</h2>
+        <button id="btn-close-add" type="button" class="w-8 h-8 rounded-full bg-oakLight/80 hover:bg-oakMid flex items-center justify-center text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="scanner-section" class="space-y-2.5">
+          <div id="barcode-reader" class="w-full overflow-hidden rounded-2xl bg-stone-900 min-h-[200px] flex items-center justify-center text-stone-400 text-xs relative">
+            <span id="scanner-placeholder">カメラを起動しています...</span>
+          </div>
+          <p id="scanner-status" class="text-[11px] text-center text-stone-600">
+            本の裏側にある <strong>978</strong> または <strong>979</strong> から始まるバーコードを枠に合わせてください。
+          </p>
+        </div>
+
+        <div class="bg-ivory rounded-2xl p-3 border border-oakLight">
+          <label class="text-[11px] font-bold text-stone-600 block mb-1.5">ISBN番号で自動検索（13桁）</label>
+          <div class="flex gap-2">
+            <input id="input-isbn" type="text" inputmode="numeric" placeholder="例: 9784101010014" class="flex-1 rounded-xl border border-oakMid bg-white px-3 py-2 text-xs text-ink font-mono focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            <button id="btn-fetch-isbn" type="button" class="px-4 py-2 rounded-xl bg-leafDark text-cream text-xs font-bold whitespace-nowrap active:scale-95 transition">
+              検索
+            </button>
+          </div>
+          <p id="fetch-message" class="text-[11px] mt-1.5 hidden"></p>
+        </div>
+
+        <form id="add-book-form" class="space-y-3">
+          <div id="preview-cover-row" class="hidden flex items-center gap-3 p-2.5 rounded-xl bg-white border border-oakLight">
+            <img id="add-cover-preview" src="" alt="表紙プレビュー" class="w-12 h-16 object-cover rounded shadow-sm bg-ivory" />
+            <div class="text-xs text-stone-600 flex-1">
+              <p class="font-bold text-leafDark">表紙画像をセットしました</p>
+              <p class="text-[11px]">ジャンルやステータスを選んで登録してください。</p>
+            </div>
+          </div>
+
+          <!-- 表紙画像の手動撮影・写真選択 -->
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-ivory border border-oakLight">
+            <span class="text-[11px] font-bold text-stone-600">表紙が自動取得できないとき</span>
+            <label class="px-3 py-1.5 rounded-lg bg-cream hover:bg-oakLight border border-oakMid text-[11px] font-bold text-ink cursor-pointer active:scale-95 transition shrink-0">
+              📷 表紙を撮影／写真から選ぶ
+              <input id="add-cover-file" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+          </div>
+
+          <input id="add-cover-url" type="hidden" />
+
+          <label class="block">
+            <span class="text-[11px] font-bold text-stone-600">題名 <span class="text-rose-600">*</span></span>
+            <input id="add-title" type="text" required placeholder="本のタイトル" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+          </label>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">著者</span>
+              <input id="add-author" type="text" placeholder="著者名" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">出版社</span>
+              <input id="add-publisher" type="text" placeholder="出版社名" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">発行年</span>
+              <input id="add-year" type="text" inputmode="numeric" placeholder="例: 2024" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">ページ数</span>
+              <input id="add-pages" type="number" inputmode="numeric" placeholder="例: 280" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-leafMid" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">ジャンル（自動で色分け）</span>
+              <select id="add-genre" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink"></select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] font-bold text-stone-600">読書ステータス</span>
+              <select id="add-status" class="mt-1 w-full rounded-xl border border-oakMid bg-white px-2.5 py-2 text-xs text-ink">
+                <option value="積読">積読（これから読む）</option>
+                <option value="読書中">読書中（今日から開始）</option>
+                <option value="読了">読了（今日読み終えた）</option>
+              </select>
+            </label>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-b from-leafMid to-leafDark text-cream font-bold text-sm shadow-md active:scale-[0.98] transition mt-2">
+            本棚に追加する
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル 3: iPhoneでの使い方ヘルプ
+  ========================================================== -->
+  <div id="help-modal" class="fixed inset-0 z-50 hidden modal-backdrop bg-ink/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
+    <div class="modal-sheet bg-cream w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl max-h-[85vh] overflow-y-auto p-5 shadow-2xl border border-oakMid/60 space-y-4" style="padding-bottom: calc(20px + var(--safe-bottom));">
+      <div class="flex items-center justify-between border-b border-oakLight pb-3">
+        <h2 class="font-serif font-bold text-base text-ink">iPhoneでアプリのように使う</h2>
+        <button id="btn-close-help" type="button" class="w-8 h-8 rounded-full bg-oakLight flex items-center justify-center text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-stone-700 leading-relaxed">
+        <div class="bg-ivory p-3.5 rounded-2xl border border-oakLight">
+          <p class="font-bold text-ink mb-1">1. ホーム画面に追加する</p>
+          <p>Safariでこのページを開き、画面下の<strong>共有ボタン（四角に上矢印）</strong>をタップ → <strong>「ホーム画面に追加」</strong>を選ぶと、ホーム画面からワンタップで起動できます。</p>
+        </div>
+        <div class="bg-ivory p-3.5 rounded-2xl border border-oakLight">
+          <p class="font-bold text-ink mb-1">2. バーコードの読み取り</p>
+          <p>「バーコード読取」を押してカメラを許可し、本の裏側の上段（<strong>978</strong>や<strong>979</strong>で始まる番号）のバーコードをかざしてください。</p>
+        </div>
+        <div class="bg-ivory p-3.5 rounded-2xl border border-oakLight">
+          <p class="font-bold text-ink mb-1">3. 背表紙の自動色分け</p>
+          <p>背表紙の色はジャンルごとに自動で割り当てられます。ジャンルを変更すると本棚の色も自動で更新されます。</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-oakLight">
+        <button id="btn-clear-all" type="button" class="text-[11px] text-rose-700 font-medium px-2 py-1.5 rounded-lg hover:bg-rose-50">
+          すべてのデータを初期化
+        </button>
+        <button id="btn-help-ok" type="button" class="px-5 py-2 rounded-xl bg-leafDark text-cream text-xs font-bold">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 削除確認ミニモーダル -->
+  <div id="confirm-modal" class="fixed inset-0 z-[70] hidden bg-ink/45 flex items-center justify-center p-4">
+    <div class="bg-cream rounded-2xl p-5 max-w-xs w-full shadow-2xl border border-oakMid/60 text-center space-y-4">
+      <p id="confirm-message" class="text-sm font-bold text-ink leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-confirm-cancel" type="button" class="py-2.5 rounded-xl bg-ivory border border-oakMid text-stone-700 text-xs font-bold">キャンセル</button>
+        <button id="btn-confirm-ok" type="button" class="py-2.5 rounded-xl bg-rose-700 text-white text-xs font-bold">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 定数・初期データ（ジャンル連動の自動色分け）
+    // =========================================================
+    const STORAGE_KEY = 'watashi_no_hondana_ivory_v1';
+
+    const GENRES = ['すべて', '小説', 'ビジネス', 'エッセイ', '実用書', '専門書', '漫画', 'その他'];
+    const BOOK_GENRES = GENRES.filter(g => g !== 'すべて');
+    const STATUSES = ['すべて', '読書中', '読了', '積読'];
+
+    // アイボリー木目と葉っぱに馴染む、落ち着いた自動背表紙カラー
+    const GENRE_COLORS = {
+      '小説': '#8E5B4C',     // テラコッタブラウン
+      'ビジネス': '#48697E', // スレートブルー
+      'エッセイ': '#5C7D60', // セージグリーン
+      '実用書': '#B0894F',   // ウォームオーカー
+      '専門書': '#5A616A',   // ミスティチャコール
+      '漫画': '#BC7462',     // ソフトコーラル
+      'その他': '#80766B',   // トープグレー
+    };
+
+    const SAMPLE_BOOKS = [
+      {
+        id: 'sample-1',
+        isbn: '9784101010014',
+        title: 'こころ',
+        author: '夏目 漱石',
+        publisher: '新潮社',
+        year: '1952',
+        pages: 320,
+        genre: '小説',
+        status: '読了',
+        startDate: '2026-11-03',
+        endDate: '2026-11-12',
+        coverUrl: '',
+        memo: '先生の遺書を読み進めるにつれて胸が締め付けられた。何度でも読み返したい名作。',
+      },
+      {
+        id: 'sample-2',
+        isbn: '9784101012018',
+        title: '銀河鉄道の夜',
+        author: '宮沢 賢治',
+        publisher: '新潮社',
+        year: '1989',
+        pages: 260,
+        genre: '小説',
+        status: '読書中',
+        startDate: '2026-12-26',
+        endDate: '',
+        coverUrl: '',
+        memo: '夜の静かな時間に少しずつ読んでいる。景色の描写が美しい。',
+      },
+      {
+        id: 'sample-3',
+        isbn: '9784478102008',
+        title: 'イシューからはじめよ',
+        author: '安宅 和人',
+        publisher: '英治出版',
+        year: '2010',
+        pages: 248,
+        genre: 'ビジネス',
+        status: '読了',
+        startDate: '2026-10-05',
+        endDate: '2026-10-14',
+        coverUrl: '',
+        memo: '「犬の道」に陥らないように、まず問いを立てる大切さを学んだ。',
+      },
+      {
+        id: 'sample-4',
+        isbn: '9784041026229',
+        title: '珈琲時間とエッセイ',
+        author: '村上 栞',
+        publisher: 'KADOKAWA',
+        year: '2023',
+        pages: 192,
+        genre: 'エッセイ',
+        status: '積読',
+        startDate: '',
+        endDate: '',
+        coverUrl: '',
+        memo: '休日の朝にゆっくり読む予定。',
+      },
+      {
+        id: 'sample-5',
+        isbn: '9784798170001',
+        title: 'やさしい整理収納術',
+        author: '佐藤 陽子',
+        publisher: '翔泳社',
+        year: '2024',
+        pages: 168,
+        genre: '実用書',
+        status: '読書中',
+        startDate: '2026-12-20',
+        endDate: '',
+        coverUrl: '',
+        memo: '年末の大掃除に向けて実践中。',
+      },
+      {
+        id: 'sample-6',
+        isbn: '9784065123456',
+        title: '宇宙のふしぎ図鑑',
+        author: '高橋 誠',
+        publisher: '講談社',
+        year: '2022',
+        pages: 410,
+        genre: '専門書',
+        status: '積読',
+        startDate: '',
+        endDate: '',
+        coverUrl: '',
+        memo: '',
+      },
+    ];
+
+    // =========================================================
+    // アプリ状態
+    // =========================================================
+    let books = [];
+    let activeGenre = 'すべて';
+    let activeStatus = 'すべて';
+    let currentShelfPage = 0; // 0始まり（最大4段で1つの本棚）
+    let selectedBookId = null;
+    let html5QrCode = null;
+    let isScannerRunning = false;
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // 画像をCanvasでリサイズしてDataURLに変換（localStorage容量節約用）
+    function compressImageFile(file, maxWidth = 320, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('読み込みに失敗しました'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('画像の解析に失敗しました'));
+          img.onload = () => {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadBooks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          books = Array.isArray(parsed) ? parsed : [...SAMPLE_BOOKS];
+        } else {
+          books = [...SAMPLE_BOOKS];
+          saveBooks();
+        }
+      } catch (e) {
+        books = [...SAMPLE_BOOKS];
+      }
+    }
+
+    function saveBooks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+      } catch (e) {
+        showToast('保存に失敗しました（容量不足の可能性があります）');
+      }
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getGenreColor(genre) {
+      return GENRE_COLORS[genre] || GENRE_COLORS['その他'];
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    function renderFilters() {
+      const genreContainer = document.getElementById('genre-tabs');
+      genreContainer.innerHTML = '';
+      GENRES.forEach(g => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeGenre === g;
+        btn.className = `px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 border ${
+          isActive
+            ? 'bg-leafDark text-cream border-leafDark shadow-sm'
+            : 'bg-cream text-stone-700 border-oakMid/80 hover:bg-oakLight'
+        }`;
+        btn.textContent = g;
+        btn.addEventListener('click', () => {
+          activeGenre = g;
+          currentShelfPage = 0;
+          renderFilters();
+          renderBookshelf();
+        });
+        genreContainer.appendChild(btn);
+      });
+
+      const statusContainer = document.getElementById('status-tabs');
+      statusContainer.innerHTML = '';
+      STATUSES.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeStatus === s;
+        btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition shrink-0 ${
+          isActive
+            ? 'bg-oakDeep text-cream'
+            : 'text-stone-600 hover:bg-oakLight/70'
+        }`;
+        btn.textContent = s;
+        btn.addEventListener('click', () => {
+          activeStatus = s;
+          currentShelfPage = 0;
+          renderFilters();
+          renderBookshelf();
+        });
+        statusContainer.appendChild(btn);
+      });
+    }
+
+    function resetFilters() {
+      activeGenre = 'すべて';
+      activeStatus = 'すべて';
+      currentShelfPage = 0;
+      renderFilters();
+      renderBookshelf();
+    }
+
+    function renderStats() {
+      const done = books.filter(b => b.status === '読了').length;
+      const reading = books.filter(b => b.status === '読書中').length;
+      const unread = books.filter(b => b.status === '積読').length;
+      document.getElementById('stats-summary').textContent = `読了 ${done}冊・読書中 ${reading}冊・積読 ${unread}冊`;
+    }
+
+    function getStatusRibbonColor(status) {
+      if (status === '読了') return '#059669';
+      if (status === '読書中') return '#D97706';
+      return '#A8A29E';
+    }
+
+    function calcSpineWidth(pages) {
+      const p = parseInt(pages, 10);
+      if (!p || isNaN(p)) return 36;
+      return Math.max(28, Math.min(54, Math.round(24 + p / 16)));
+    }
+
+    function calcSpineHeight(id) {
+      let hash = 0;
+      const str = String(id);
+      for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) % 100;
+      }
+      return 166 + (hash % 26);
+    }
+
+    // 棚板に置く小さな観葉植物（SVG）
+    function createMiniPotElement(variant = 0) {
+      const wrap = document.createElement('div');
+      wrap.className = 'mini-pot';
+      if (variant === 0) {
+        wrap.innerHTML = `
+          <svg viewBox="0 0 46 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M23 40 C21 28, 16 20, 9 15" stroke="#4C7352" stroke-width="2" stroke-linecap="round"/>
+            <path d="M23 40 C25 26, 31 17, 38 13" stroke="#4C7352" stroke-width="2" stroke-linecap="round"/>
+            <path d="M23 40 C23 26, 23 16, 23 8" stroke="#4C7352" stroke-width="2" stroke-linecap="round"/>
+            <path d="M9 15 C1 10, 4 1, 14 6 C15 10, 12 14, 9 15Z" fill="#68936C"/>
+            <path d="M38 13 C45 8, 42 -1, 32 4 C31 8, 34 12, 38 13Z" fill="#8CB28E"/>
+            <path d="M23 8 C15 1, 31 1, 23 8Z" fill="#4C7352"/>
+            <path d="M23 16 C14 7, 32 7, 23 16Z" fill="#5E8562"/>
+            <path d="M11 41 L35 41 L31 64 L15 64 Z" fill="#E3D6C3" stroke="#B7A287" stroke-width="1.3"/>
+            <rect x="9" y="38" width="28" height="6" rx="2.5" fill="#EEE3D3" stroke="#B7A287" stroke-width="1.3"/>
+          </svg>
+        `;
+      } else {
+        wrap.innerHTML = `
+          <svg viewBox="0 0 46 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M23 42 C18 30, 12 26, 6 24" stroke="#587D5B" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M23 42 C29 31, 36 28, 41 28" stroke="#587D5B" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M23 42 C22 28, 25 18, 28 11" stroke="#587D5B" stroke-width="1.8" stroke-linecap="round"/>
+            <ellipse cx="10" cy="24" rx="6" ry="3.5" transform="rotate(-24 10 24)" fill="#68936C"/>
+            <ellipse cx="37" cy="28" rx="6" ry="3.5" transform="rotate(14 37 28)" fill="#8CB28E"/>
+            <ellipse cx="27" cy="14" rx="4.5" ry="7.5" transform="rotate(12 27 14)" fill="#4C7352"/>
+            <path d="M12 42 L34 42 L30 64 L16 64 Z" fill="#D9C8B2" stroke="#AE9676" stroke-width="1.3"/>
+            <rect x="10" y="39" width="26" height="5.5" rx="2" fill="#E8DAC5" stroke="#AE9676" stroke-width="1.3"/>
+          </svg>
+        `;
+      }
+      return wrap;
+    }
+
+    function renderBookshelf() {
+      renderStats();
+      const container = document.getElementById('bookshelf-container');
+      const emptyState = document.getElementById('empty-state');
+      const countEl = document.getElementById('filtered-count');
+      const pagerEl = document.getElementById('shelf-pager');
+      const pageLabelEl = document.getElementById('shelf-page-label');
+      const prevBtn = document.getElementById('btn-prev-shelf');
+      const nextBtn = document.getElementById('btn-next-shelf');
+
+      const filtered = books.filter(b => {
+        const matchGenre = activeGenre === 'すべて' || b.genre === activeGenre;
+        const matchStatus = activeStatus === 'すべて' || b.status === activeStatus;
+        return matchGenre && matchStatus;
+      });
+
+      countEl.textContent = `${filtered.length}冊`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        pagerEl.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // 1段あたりの冊数 × 最大4段 ＝ 1つの本棚
+      const booksPerRow = window.innerWidth >= 640 ? 9 : 6;
+      const maxRowsPerShelf = 4;
+      const booksPerShelf = booksPerRow * maxRowsPerShelf;
+      const totalShelves = Math.max(1, Math.ceil(filtered.length / booksPerShelf));
+
+      if (currentShelfPage >= totalShelves) currentShelfPage = totalShelves - 1;
+      if (currentShelfPage < 0) currentShelfPage = 0;
+
+      // 矢印ページ送りバーを更新
+      if (totalShelves > 1) {
+        pagerEl.classList.remove('hidden');
+      } else {
+        pagerEl.classList.add('hidden');
+      }
+      pageLabelEl.textContent = `本棚 ${currentShelfPage + 1} / ${totalShelves}`;
+      prevBtn.disabled = currentShelfPage === 0;
+      nextBtn.disabled = currentShelfPage >= totalShelves - 1;
+
+      const shelfStart = currentShelfPage * booksPerShelf;
+      const shelfBooks = filtered.slice(shelfStart, shelfStart + booksPerShelf);
+
+      const rows = [];
+      for (let i = 0; i < shelfBooks.length; i += booksPerRow) {
+        rows.push(shelfBooks.slice(i, i + booksPerRow));
+      }
+      while (rows.length < 2) {
+        rows.push([]);
+      }
+
+      container.innerHTML = '';
+
+      rows.forEach((rowBooks, rowIndex) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'shelf-row no-scrollbar';
+
+        rowBooks.forEach(book => {
+          const spine = document.createElement('button');
+          spine.type = 'button';
+          spine.className = 'book-spine';
+          const width = calcSpineWidth(book.pages);
+          const height = calcSpineHeight(book.id);
+          const bg = getGenreColor(book.genre);
+
+          spine.style.width = `${width}px`;
+          spine.style.height = `${height}px`;
+          spine.style.backgroundColor = bg;
+          spine.setAttribute('aria-label', `${book.title} / ${book.author}`);
+
+          const ribbon = document.createElement('span');
+          ribbon.className = 'status-ribbon';
+          ribbon.style.backgroundColor = getStatusRibbonColor(book.status);
+          spine.appendChild(ribbon);
+
+          const titleEl = document.createElement('span');
+          titleEl.className = 'spine-vertical-text spine-title';
+          titleEl.textContent = book.title || '無題';
+          spine.appendChild(titleEl);
+
+          const authorEl = document.createElement('span');
+          authorEl.className = 'spine-vertical-text spine-author';
+          authorEl.textContent = book.author || '';
+          spine.appendChild(authorEl);
+
+          spine.addEventListener('click', () => openDetailModal(book.id));
+          rowEl.appendChild(spine);
+        });
+
+        // 各段に小さな観葉植物（グリーン）を添える
+        rowEl.appendChild(createMiniPotElement(rowIndex % 2));
+
+        const plankEl = document.createElement('div');
+        plankEl.className = 'shelf-plank';
+
+        container.appendChild(rowEl);
+        container.appendChild(plankEl);
+      });
+    }
+
+    function populateGenreSelects() {
+      ['detail-genre-select', 'add-genre'].forEach(id => {
+        const sel = document.getElementById(id);
+        sel.innerHTML = '';
+        BOOK_GENRES.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g;
+          opt.textContent = g;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    // =========================================================
+    // 本の詳細モーダル
+    // =========================================================
+    function openDetailModal(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      selectedBookId = bookId;
+
+      const genreColor = getGenreColor(book.genre);
+      const genreBadge = document.getElementById('detail-genre-badge');
+      genreBadge.textContent = book.genre || 'その他';
+      genreBadge.style.backgroundColor = genreColor;
+
+      updateDetailStatusBadge(book.status);
+
+      document.getElementById('detail-title').textContent = book.title || '無題';
+      document.getElementById('detail-author').textContent = book.author || '著者不明';
+      document.getElementById('detail-publisher').textContent = book.publisher || '-';
+      document.getElementById('detail-year').textContent = book.year ? `${book.year}年` : '-';
+      document.getElementById('detail-pages').textContent = book.pages ? `${book.pages}ページ` : '-';
+      document.getElementById('detail-isbn').textContent = book.isbn || '-';
+
+      document.getElementById('detail-start-date').value = book.startDate || '';
+      document.getElementById('detail-end-date').value = book.endDate || '';
+      document.getElementById('detail-genre-select').value = book.genre || 'その他';
+      document.getElementById('detail-status-select').value = book.status || '積読';
+      document.getElementById('detail-memo').value = book.memo || '';
+
+      const coverWrap = document.getElementById('detail-cover-wrap');
+      if (book.coverUrl) {
+        coverWrap.innerHTML = `<img src="${book.coverUrl}" alt="${escapeHtml(book.title)}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML=createFallbackCoverHTML('${escapeHtml(book.title)}','${escapeHtml(book.author)}','${genreColor}')" />`;
+      } else {
+        coverWrap.innerHTML = createFallbackCoverHTML(book.title, book.author, genreColor);
+      }
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function createFallbackCoverHTML(title, author, color) {
+      return `
+        <div class="w-full h-full flex flex-col justify-between p-2.5 text-center text-[#FAF6F0]" style="background:${color}; background-image: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(0,0,0,0.2));">
+          <div class="border border-[#FAF6F0]/40 flex-1 flex flex-col justify-between p-1.5 rounded-sm">
+            <span class="font-serif font-bold text-[11px] leading-tight line-clamp-4">${escapeHtml(title)}</span>
+            <span class="text-[9px] opacity-90 line-clamp-2">${escapeHtml(author)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateDetailStatusBadge(status) {
+      const badge = document.getElementById('detail-status-badge');
+      badge.textContent = status;
+      if (status === '読了') {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
+      } else if (status === '読書中') {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-200 text-stone-700';
+      }
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      selectedBookId = null;
+    }
+
+    function saveDetailChanges(closeAfter = true) {
+      const idx = books.findIndex(b => b.id === selectedBookId);
+      if (idx === -1) return;
+
+      books[idx].startDate = document.getElementById('detail-start-date').value;
+      books[idx].endDate = document.getElementById('detail-end-date').value;
+      books[idx].genre = document.getElementById('detail-genre-select').value;
+      books[idx].status = document.getElementById('detail-status-select').value;
+      books[idx].memo = document.getElementById('detail-memo').value;
+
+      saveBooks();
+      renderBookshelf();
+      updateDetailStatusBadge(books[idx].status);
+
+      const genreBadge = document.getElementById('detail-genre-badge');
+      genreBadge.textContent = books[idx].genre;
+      genreBadge.style.backgroundColor = getGenreColor(books[idx].genre);
+
+      if (closeAfter) {
+        closeDetailModal();
+        showToast('変更を保存しました');
+      } else {
+        const indicator = document.getElementById('memo-saved-indicator');
+        indicator.classList.remove('opacity-0');
+        setTimeout(() => indicator.classList.add('opacity-0'), 1400);
+      }
+    }
+
+    // =========================================================
+    // 確認ダイアログ
+    // =========================================================
+    function openConfirm(message, onOk) {
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // =========================================================
+    // バーコードスキャナー & ISBN検索 (openBD + Google Books)
+    // =========================================================
+    async function startScanner() {
+      const section = document.getElementById('scanner-section');
+      const statusEl = document.getElementById('scanner-status');
+      const placeholder = document.getElementById('scanner-placeholder');
+      section.classList.remove('hidden');
+
+      if (isScannerRunning) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        statusEl.textContent = 'スキャナーを読み込めませんでした。下のISBN検索をご利用ください。';
+        return;
+      }
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode('barcode-reader');
+        }
+        placeholder.textContent = 'カメラを起動しています...';
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 110 } },
+          onScanSuccess,
+          () => {}
+        );
+        isScannerRunning = true;
+        statusEl.innerHTML = '本の裏側にある <strong>978</strong> / <strong>979</strong> から始まるバーコードを枠に合わせてください。';
+      } catch (err) {
+        placeholder.textContent = 'カメラを起動できませんでした（権限または環境をご確認ください）';
+        statusEl.textContent = '下のISBN番号手入力、または題名の手入力で登録できます。';
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode && isScannerRunning) {
+        try {
+          await html5QrCode.stop();
+        } catch (e) {}
+        isScannerRunning = false;
+      }
+    }
+
+    function onScanSuccess(decodedText) {
+      const cleaned = decodedText.replace(/[^0-9]/g, '');
+      if (cleaned.length === 13 && (cleaned.startsWith('978') || cleaned.startsWith('979'))) {
+        document.getElementById('input-isbn').value = cleaned;
+        stopScanner();
+        if (navigator.vibrate) navigator.vibrate(100);
+        showToast(`バーコード読取: ${cleaned}`);
+        fetchBookByIsbn(cleaned);
+      }
+    }
+
+    async function fetchBookByIsbn(rawIsbn) {
+      const isbn = (rawIsbn || '').replace(/[^0-9]/g, '');
+      const msgEl = document.getElementById('fetch-message');
+      msgEl.classList.remove('hidden');
+
+      if (isbn.length !== 13 && isbn.length !== 10) {
+        msgEl.className = 'text-[11px] mt-1.5 text-rose-700 font-medium';
+        msgEl.textContent = '13桁（または10桁）のISBN番号を入力してください。';
+        return;
+      }
+
+      msgEl.className = 'text-[11px] mt-1.5 text-stone-600';
+      msgEl.textContent = '本の情報を検索中...';
+
+      let info = null;
+
+      try {
+        const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
+        const data = await res.json();
+        if (data && data[0] && data[0].summary) {
+          const s = data[0].summary;
+          let pages = '';
+          try {
+            const extent = data[0].onix?.DescriptiveDetail?.Extent;
+            if (Array.isArray(extent) && extent[0]?.ExtentValue) {
+              pages = extent[0].ExtentValue;
+            }
+          } catch (e) {}
+          info = {
+            title: s.title || '',
+            author: (s.author || '').replace(/／.*$/, '').replace(/\s+著$/, '').trim(),
+            publisher: s.publisher || '',
+            year: s.pubdate ? s.pubdate.slice(0, 4) : '',
+            pages: pages || '',
+            coverUrl: s.cover || '',
+          };
+        }
+      } catch (e) {}
+
+      if (!info || !info.title) {
+        try {
+          const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+          const data = await res.json();
+          if (data && data.items && data.items[0]) {
+            const v = data.items[0].volumeInfo;
+            info = {
+              title: v.title || '',
+              author: Array.isArray(v.authors) ? v.authors.join(', ') : '',
+              publisher: v.publisher || '',
+              year: v.publishedDate ? v.publishedDate.slice(0, 4) : '',
+              pages: v.pageCount || '',
+              coverUrl: (v.imageLinks?.thumbnail || '').replace('http://', 'https://'),
+            };
+          }
+        } catch (e) {}
+      }
+
+      if (info && info.title) {
+        document.getElementById('add-title').value = info.title;
+        document.getElementById('add-author').value = info.author;
+        document.getElementById('add-publisher').value = info.publisher;
+        document.getElementById('add-year').value = info.year;
+        document.getElementById('add-pages').value = info.pages;
+        document.getElementById('add-cover-url').value = info.coverUrl;
+
+        const previewRow = document.getElementById('preview-cover-row');
+        const previewImg = document.getElementById('add-cover-preview');
+        if (info.coverUrl) {
+          previewImg.src = info.coverUrl;
+          previewRow.classList.remove('hidden');
+        } else {
+          previewRow.classList.add('hidden');
+        }
+
+        msgEl.className = 'text-[11px] mt-1.5 text-leafDark font-bold';
+        msgEl.textContent = '自動入力しました！内容を確認して「本棚に追加する」を押してください。';
+      } else {
+        msgEl.className = 'text-[11px] mt-1.5 text-amber-800 font-medium';
+        msgEl.textContent = '該当する情報が見つかりませんでした。下の欄に手入力できます。';
+      }
+    }
+
+    function openAddModal(withScanner = true) {
+      document.getElementById('add-book-form').reset();
+      document.getElementById('input-isbn').value = '';
+      document.getElementById('add-cover-url').value = '';
+      document.getElementById('preview-cover-row').classList.add('hidden');
+      document.getElementById('fetch-message').classList.add('hidden');
+      document.getElementById('add-modal').classList.remove('hidden');
+
+      if (withScanner) {
+        startScanner();
+      } else {
+        document.getElementById('scanner-section').classList.add('hidden');
+      }
+    }
+
+    function closeAddModal() {
+      stopScanner();
+      document.getElementById('add-modal').classList.add('hidden');
+    }
+
+    // =========================================================
+    // イベントリスナー登録
+    // =========================================================
+    function initEvents() {
+      document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+      document.getElementById('detail-modal').addEventListener('click', e => {
+        if (e.target.id === 'detail-modal') closeDetailModal();
+      });
+
+      // 本棚ページ送り矢印ボタン
+      document.getElementById('btn-prev-shelf').addEventListener('click', () => {
+        if (currentShelfPage > 0) {
+          currentShelfPage--;
+          renderBookshelf();
+        }
+      });
+      document.getElementById('btn-next-shelf').addEventListener('click', () => {
+        currentShelfPage++;
+        renderBookshelf();
+      });
+
+      // 詳細画面：表紙写真の撮影・変更
+      document.getElementById('detail-cover-file').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !selectedBookId) return;
+        try {
+          const dataUrl = await compressImageFile(file);
+          const idx = books.findIndex(b => b.id === selectedBookId);
+          if (idx !== -1) {
+            books[idx].coverUrl = dataUrl;
+            saveBooks();
+            const coverWrap = document.getElementById('detail-cover-wrap');
+            coverWrap.innerHTML = `<img src="${dataUrl}" alt="表紙" class="w-full h-full object-cover" />`;
+            showToast('表紙画像を保存しました');
+          }
+        } catch (err) {
+          showToast('画像の読み込みに失敗しました');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // 登録画面：表紙写真の撮影・選択
+      document.getElementById('add-cover-file').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageFile(file);
+          document.getElementById('add-cover-url').value = dataUrl;
+          document.getElementById('add-cover-preview').src = dataUrl;
+          document.getElementById('preview-cover-row').classList.remove('hidden');
+          showToast('表紙画像をセットしました');
+        } catch (err) {
+          showToast('画像の読み込みに失敗しました');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btn-tap-finish').addEventListener('click', () => {
+        const today = getTodayStr();
+        document.getElementById('detail-end-date').value = today;
+        if (!document.getElementById('detail-start-date').value) {
+          document.getElementById('detail-start-date').value = today;
+        }
+        document.getElementById('detail-status-select').value = '読了';
+        saveDetailChanges(false);
+        showToast('読了おめでとうございます！');
+      });
+
+      document.getElementById('btn-save-detail').addEventListener('click', () => saveDetailChanges(true));
+
+      document.getElementById('btn-delete-book').addEventListener('click', () => {
+        openConfirm('この本を本棚から削除しますか？', () => {
+          books = books.filter(b => b.id !== selectedBookId);
+          saveBooks();
+          renderBookshelf();
+          closeDetailModal();
+          showToast('本を削除しました');
+        });
+      });
+
+      document.getElementById('btn-open-scanner').addEventListener('click', () => openAddModal(true));
+      document.getElementById('btn-open-manual').addEventListener('click', () => openAddModal(false));
+      document.getElementById('btn-close-add').addEventListener('click', closeAddModal);
+      document.getElementById('add-modal').addEventListener('click', e => {
+        if (e.target.id === 'add-modal') closeAddModal();
+      });
+
+      document.getElementById('btn-fetch-isbn').addEventListener('click', () => {
+        fetchBookByIsbn(document.getElementById('input-isbn').value);
+      });
+
+      document.getElementById('add-book-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('add-title').value.trim();
+        if (!title) return;
+
+        const genre = document.getElementById('add-genre').value;
+        const status = document.getElementById('add-status').value;
+        const today = getTodayStr();
+
+        const newBook = {
+          id: 'book-' + Date.now(),
+          isbn: document.getElementById('input-isbn').value.replace(/[^0-9]/g, ''),
+          title,
+          author: document.getElementById('add-author').value.trim(),
+          publisher: document.getElementById('add-publisher').value.trim(),
+          year: document.getElementById('add-year').value.trim(),
+          pages: document.getElementById('add-pages').value.trim(),
+          genre,
+          status,
+          startDate: status === '読書中' || status === '読了' ? today : '',
+          endDate: status === '読了' ? today : '',
+          coverUrl: document.getElementById('add-cover-url').value.trim(),
+          memo: '',
+        };
+
+        books.unshift(newBook);
+        saveBooks();
+        renderBookshelf();
+        closeAddModal();
+        showToast(`「${title}」を本棚に追加しました`);
+      });
+
+      document.getElementById('btn-help').addEventListener('click', () => {
+        document.getElementById('help-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-help').addEventListener('click', () => {
+        document.getElementById('help-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-help-ok').addEventListener('click', () => {
+        document.getElementById('help-modal').classList.add('hidden');
+      });
+      document.getElementById('help-modal').addEventListener('click', e => {
+        if (e.target.id === 'help-modal') document.getElementById('help-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        openConfirm('すべての読書記録を初期状態に戻しますか？', () => {
+          localStorage.removeItem(STORAGE_KEY);
+          books = [...SAMPLE_BOOKS];
+          saveBooks();
+          renderBookshelf();
+          document.getElementById('help-modal').classList.add('hidden');
+          showToast('データを初期化しました');
+        });
+      });
+
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+
+      window.addEventListener('resize', () => {
+        renderBookshelf();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadBooks();
+      populateGenreSelects();
+      renderFilters();
+      renderBookshelf();
+      initEvents();
+    });
+  </script>
+</body>
+</html>
